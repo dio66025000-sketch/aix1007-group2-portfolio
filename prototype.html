@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Subtitle Generator — Prototype v0.1</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    code, pre, .font-mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    @keyframes pulse-border {
+      0%, 100% { border-color: #6366f1; }
+      50% { border-color: #a5b4fc; }
+    }
+    .active-step-ring {
+      animation: pulse-border 2s infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
+                AI Subtitle Generator
+              </h1>
+              <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                Prototype v0.1
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Task 3 – First Prototype / Workflow Setup · 初版原型工作流演示
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <div class="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 font-medium">
+            <span class="text-slate-500">Team:</span> Group 2
+          </div>
+          <div class="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-medium flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            Stack: Python / OpenAI Whisper / SRT
+          </div>
+        </div>
+      </div>
+
+      <!-- 5-Step Progress Stepper -->
+      <nav aria-label="Workflow Steps" class="mt-4 pt-3 border-t border-slate-100">
+        <ol class="grid grid-cols-2 sm:grid-cols-5 gap-2" id="stepper-nav">
+          <!-- Step items injected by JS -->
+        </ol>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300">
+    <div class="bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 border border-slate-700">
+      <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toast-message">Action completed</span>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Top Grid: Step 01 (Upload & Preview) + Step 02 (AI Transcription) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- STEP 01: Upload Audio / Video -->
+      <section id="step-1-card" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+          <div class="flex items-center gap-2.5">
+            <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-bold tracking-wide">STEP 01</span>
+            <h2 class="font-semibold text-slate-900 text-sm sm:text-base">
+              Upload Audio / Video <span class="text-slate-400 font-normal text-xs ml-1">· 上传音频/视频</span>
+            </h2>
+          </div>
+          <span id="media-status-badge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+            No file loaded
+          </span>
+        </div>
+
+        <div class="p-5 space-y-4 flex-1 flex flex-col">
+          <!-- Drag & Drop Zone -->
+          <div id="drop-zone" class="border-2 border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/30 transition rounded-xl p-6 text-center cursor-pointer">
+            <input type="file" id="media-file-input" accept="audio/*,video/*,.mp3,.wav,.mp4,.mov,.m4a" class="hidden" />
+            <div class="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+            </div>
+            <p class="text-sm font-medium text-slate-800">
+              Drag & drop your media file here, or <span class="text-indigo-600 underline">browse</span>
+            </p>
+            <p class="text-xs text-slate-500 mt-1">
+              Supports MP3, WAV, MP4, MOV, M4A · 支持上传录音或视频文件
+            </p>
+          </div>
+
+          <!-- Sample Media Buttons -->
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <span class="text-xs font-medium text-slate-500 mr-1">Quick Demo · 测试样例:</span>
+            <button type="button" onclick="loadSampleMedia('en')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition flex items-center gap-1.5">
+              <span>🎙️</span> Load English Tech Talk
+            </button>
+            <button type="button" onclick="loadSampleMedia('zh')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition flex items-center gap-1.5">
+              <span>🎤</span> Load Mandarin Presentation
+            </button>
+          </div>
+
+          <!-- Whisper Backend Configuration -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+            <div>
+              <label for="model-select" class="block text-xs font-medium text-slate-700 mb-1">
+                Whisper Model <span class="text-slate-400">· 模型大小</span>
+              </label>
+              <select id="model-select" class="w-full text-sm rounded-lg border border-slate-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="tiny">tiny (Fastest · ~39M params)</option>
+                <option value="base" selected>base (Balanced · ~74M params)</option>
+                <option value="small">small (Better accuracy · ~244M)</option>
+                <option value="medium">medium (High accuracy · ~769M)</option>
+              </select>
+            </div>
+            <div>
+              <label for="lang-select" class="block text-xs font-medium text-slate-700 mb-1">
+                Audio Language <span class="text-slate-400">· 识别语言</span>
+              </label>
+              <select id="lang-select" class="w-full text-sm rounded-lg border border-slate-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="auto">Auto-detect (自动检测)</option>
+                <option value="en">English (英语)</option>
+                <option value="zh">Chinese (中文)</option>
+                <option value="ms">Malay (马来语)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Media Preview Player -->
+          <div id="media-preview-container" class="hidden mt-auto pt-3 border-t border-slate-100 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span id="media-file-name" class="font-medium text-slate-800 truncate max-w-[70%]">sample.mp3</span>
+              <span id="media-file-meta" class="text-slate-500 font-mono">00:28 · Demo</span>
+            </div>
+            <div id="media-player-wrapper" class="bg-slate-900 rounded-xl overflow-hidden flex items-center justify-center">
+              <!-- Video or Audio element inserted dynamically -->
+            </div>
+            <p class="text-[11px] text-slate-400">
+              Tip: Click any subtitle row below to jump the preview player to that timestamp.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 02: AI Transcription (Whisper Pipeline) -->
+      <section id="step-2-card" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+          <div class="flex items-center gap-2.5">
+            <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-bold tracking-wide">STEP 02</span>
+            <h2 class="font-semibold text-slate-900 text-sm sm:text-base">
+              AI Transcription <span class="text-slate-400 font-normal text-xs ml-1">· Whisper 识别</span>
+            </h2>
+          </div>
+          <span id="transcribe-status-pill" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+            Ready
+          </span>
+        </div>
+
+        <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <p class="text-xs text-slate-600 leading-relaxed">
+              Runs the simulated <code class="px-1.5 py-0.5 bg-slate-100 rounded text-indigo-700">openai-whisper</code> speech-to-text pipeline to extract speech, align word timestamps, and generate editable subtitles.
+            </p>
+
+            <button
+              type="button"
+              id="btn-transcribe"
+              onclick="startTranscription()"
+              class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <svg id="btn-transcribe-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              <span id="btn-transcribe-text">Start AI Transcription · 开始 AI 转录</span>
+            </button>
+
+            <!-- Progress Bar -->
+            <div class="space-y-1.5 pt-1">
+              <div class="flex items-center justify-between text-xs">
+                <span id="progress-stage-label" class="font-medium text-slate-700">Waiting to start...</span>
+                <span id="progress-percent" class="font-mono font-semibold text-indigo-600">0%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                <div id="progress-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pipeline Console Log -->
+          <div class="bg-slate-900 text-slate-200 rounded-xl p-3.5 font-mono text-[11px] leading-relaxed h-44 overflow-y-auto border border-slate-800" id="console-log">
+            <div class="text-slate-400">[system] Whisper Prototype v0.1 initialized.</div>
+            <div class="text-slate-400">[system] Select or upload a media file in STEP 01.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Grid: Step 03 & 04 (Generate & Edit Subtitles) + Step 05 (Export SRT) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- STEP 03 & STEP 04: Subtitle Table & Inline Editor -->
+      <section id="step-3-4-card" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-bold tracking-wide">STEP 03 / 04</span>
+            <h2 class="font-semibold text-slate-900 text-sm sm:text-base">
+              Generate & Edit Subtitles <span class="text-slate-400 font-normal text-xs ml-1">· 生成与编辑字幕</span>
+            </h2>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span id="segment-count-badge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+              0 segments
+            </span>
+            <button type="button" onclick="addSubtitleSegment()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition flex items-center gap-1">
+              <span>+</span> Add Row
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                <th class="py-2.5 px-3 w-12 text-center">#</th>
+                <th class="py-2.5 px-2 w-32">Start Time</th>
+                <th class="py-2.5 px-2 w-32">End Time</th>
+                <th class="py-2.5 px-3">Subtitle Text (Inline Editable)</th>
+                <th class="py-2.5 px-3 w-14 text-center">Del</th>
+              </tr>
+            </thead>
+            <tbody id="subtitle-table-body" class="divide-y divide-slate-100 text-sm">
+              <!-- Rows injected by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <div id="empty-subtitles-state" class="p-10 text-center">
+          <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          <p class="text-sm font-medium text-slate-700">No subtitles generated yet</p>
+          <p class="text-xs text-slate-500 mt-1">Load a sample or upload a file, then click <strong>Start AI Transcription</strong>.</p>
+        </div>
+      </section>
+
+      <!-- STEP 05: Live SRT Preview & Export -->
+      <section id="step-5-card" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+          <div class="flex items-center gap-2.5">
+            <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-bold tracking-wide">STEP 05</span>
+            <h2 class="font-semibold text-slate-900 text-sm sm:text-base">
+              Export SRT <span class="text-slate-400 font-normal text-xs ml-1">· 导出字幕文件</span>
+            </h2>
+          </div>
+          <span class="text-xs font-mono text-slate-500">.srt</span>
+        </div>
+
+        <div class="p-5 flex-1 flex flex-col space-y-4">
+          <div class="flex items-center justify-between text-xs text-slate-600">
+            <span>Live SRT Output Preview (auto-synced)</span>
+            <span id="srt-filename-label" class="font-mono text-indigo-600 font-medium">subtitles_output.srt</span>
+          </div>
+
+          <pre id="srt-preview" class="flex-1 min-h-[260px] max-h-[380px] overflow-auto bg-slate-900 text-emerald-300 rounded-xl p-4 font-mono text-xs leading-relaxed border border-slate-800 whitespace-pre-wrap break-words"># SRT output will appear here after transcription...</pre>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              id="btn-download-srt"
+              onclick="downloadSRT()"
+              class="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Download .SRT
+            </button>
+            <button
+              type="button"
+              id="btn-copy-srt"
+              onclick="copySRT()"
+              class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm border border-slate-300 transition flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              Copy SRT
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div>
+        AI Subtitle Generator Prototype v0.1 · Designed for Task 3 Deliverables (Screenshots & Demo Video)
+      </div>
+      <div>
+        Team: <span class="font-medium text-slate-700">Group 2</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // --- Application State ---
+    const STEPS = [
+      { id: 1, code: 'STEP 01', label: 'Upload Media', sub: '上传文件' },
+      { id: 2, code: 'STEP 02', label: 'AI Transcription', sub: 'Whisper 识别' },
+      { id: 3, code: 'STEP 03', label: 'Generate Subtitles', sub: '生成时间戳' },
+      { id: 4, code: 'STEP 04', label: 'Edit Subtitles', sub: '修改文字' },
+      { id: 5, code: 'STEP 05', label: 'Export SRT', sub: '导出文件' }
+    ];
+
+    const SAMPLE_DATA = {
+      en: {
+        filename: 'english_tech_talk_demo.mp4',
+        duration: '00:26',
+        lang: 'en',
+        segments: [
+          { start: '00:00:00,000', end: '00:00:04,500', text: 'Welcome everyone to our AI Subtitle Generator prototype demonstration.' },
+          { start: '00:00:04,500', end: '00:00:09,800', text: 'In this workflow, we use OpenAI Whisper to transcribe spoken audio into text.' },
+          { start: '00:00:09,800', end: '00:00:15,200', text: 'Each sentence is automatically aligned with accurate start and end timestamps.' },
+          { start: '00:00:15,200', end: '00:00:20,600', text: 'Users can easily edit any recognition errors directly inside this web interface.' },
+          { start: '00:00:20,600', end: '00:00:26,000', text: 'Finally, click Download SRT to export a standard subtitle file for any video player.' }
+        ]
+      },
+      zh: {
+        filename: 'mandarin_presentation_demo.mp3',
+        duration: '00:24',
+        lang: 'zh',
+        segments: [
+          { start: '00:00:00,000', end: '00:00:04,200', text: '大家好，欢迎观看我们的 AI 自动字幕生成器初版原型演示。' },
+          { start: '00:00:04,200', end: '00:00:09,500', text: '整个流程分为五步：上传音视频、Whisper 语音识别、生成字幕。' },
+          { start: '00:00:09,500', end: '00:00:14,800', text: '用户可以点击任意字幕行跳转播放位置，并在线修改识别错误的文字。' },
+          { start: '00:00:14,800', end: '00:00:19,500', text: '所有修改都会实时同步到右侧的 SRT 字幕格式预览窗口中。' },
+          { start: '00:00:19,500', end: '00:00:24,000', text: '确认无误后，点击下载即可导出标准的 SRT 字幕文件。' }
+        ]
+      }
+    };
+
+    let state = {
+      currentStep: 1,
+      mediaLoaded: false,
+      mediaType: null, // 'video' | 'audio' | 'sample'
+      mediaUrl: null,
+      mediaName: '',
+      sampleKey: 'en',
+      isTranscribing: false,
+      activeRowIndex: -1,
+      subtitles: []
+    };
+
+    // --- Initialization ---
+    document.addEventListener('DOMContentLoaded', () => {
+      renderStepper();
+      setupUploadHandlers();
+      updateSubtitlesUI();
+    });
+
+    function renderStepper() {
+      const nav = document.getElementById('stepper-nav');
+      nav.innerHTML = STEPS.map(step => {
+        const isDone = step.id < state.currentStep;
+        const isActive = step.id === state.currentStep;
+        let classes = 'border-slate-200 bg-slate-50 text-slate-500';
+        let dotClass = 'bg-slate-300 text-white';
+
+        if (isDone) {
+          classes = 'border-emerald-200 bg-emerald-50/70 text-emerald-800';
+          dotClass = 'bg-emerald-600 text-white';
+        } else if (isActive) {
+          classes = 'border-indigo-500 bg-indigo-50 text-indigo-900 shadow-sm active-step-ring';
+          dotClass = 'bg-indigo-600 text-white';
+        }
+
+        return `
+          <li class="rounded-xl border px-3 py-2 flex items-center gap-2.5 transition-all ${classes}">
+            <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${dotClass}">
+              ${isDone ? '✓' : step.id}
+            </span>
+            <div class="min-w-0">
+              <div class="text-[10px] font-bold tracking-wider uppercase opacity-75">${step.code}</div>
+              <div class="text-xs font-semibold truncate">${step.label}</div>
+            </div>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function setStep(stepNum) {
+      state.currentStep = stepNum;
+      renderStepper();
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2800);
+    }
+
+    function logConsole(message, type = 'info') {
+      const consoleEl = document.getElementById('console-log');
+      const now = new Date();
+      const ts = now.toTimeString().split(' ')[0];
+      let color = 'text-slate-300';
+      if (type === 'success') color = 'text-emerald-400';
+      if (type === 'warn') color = 'text-amber-300';
+      if (type === 'cmd') color = 'text-indigo-300';
+
+      const line = document.createElement('div');
+      line.className = color;
+      line.textContent = `[${ts}] ${message}`;
+      consoleEl.appendChild(line);
+      consoleEl.scrollTop = consoleEl.scrollHeight;
+    }
+
+    // --- STEP 01: File Upload & Sample Loading ---
+    function setupUploadHandlers() {
+      const dropZone = document.getElementById('drop-zone');
+      const fileInput = document.getElementById('media-file-input');
+
+      dropZone.addEventListener('click', () => fileInput.click());
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleLocalFile(e.target.files[0]);
+        }
+      });
+
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('border-indigo-500', 'bg-indigo-50/60');
+      });
+
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/60');
+      });
+
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/60');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleLocalFile(e.dataTransfer.files[0]);
+        }
+      });
+    }
+
+    function handleLocalFile(file) {
+      if (state.mediaUrl) URL.revokeObjectURL(state.mediaUrl);
+      const url = URL.createObjectURL(file);
+      const isVideo = file.type.startsWith('video') || /\.(mp4|mov|webm|mkv)$/i.test(file.name);
+
+      state.mediaLoaded = true;
+      state.mediaType = isVideo ? 'video' : 'audio';
+      state.mediaUrl = url;
+      state.mediaName = file.name;
+      state.sampleKey = document.getElementById('lang-select').value === 'zh' ? 'zh' : 'en';
+
+      document.getElementById('media-status-badge').textContent = 'File loaded';
+      document.getElementById('media-status-badge').className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+      document.getElementById('media-file-name').textContent = file.name;
+      document.getElementById('media-file-meta').textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+      document.getElementById('srt-filename-label').textContent = file.name.replace(/\.[^/.]+$/, '') + '.srt';
+
+      const wrapper = document.getElementById('media-player-wrapper');
+      if (isVideo) {
+        wrapper.innerHTML = `<video id="active-media-player" controls class="w-full max-h-52 bg-black" src="${url}"></video>`;
+      } else {
+        wrapper.innerHTML = `<audio id="active-media-player" controls class="w-full p-2" src="${url}"></audio>`;
+      }
+      document.getElementById('media-preview-container').classList.remove('hidden');
+
+      logConsole(`Loaded local file: "${file.name}" (${isVideo ? 'Video' : 'Audio'})`, 'success');
+      setStep(2);
+      showToast(`Loaded: ${file.name}`);
+    }
+
+    function loadSampleMedia(key) {
+      const sample = SAMPLE_DATA[key] || SAMPLE_DATA.en;
+      state.mediaLoaded = true;
+      state.mediaType = 'sample';
+      state.sampleKey = key;
+      state.mediaName = sample.filename;
+      state.mediaUrl = null;
+
+      document.getElementById('lang-select').value = sample.lang;
+      document.getElementById('media-status-badge').textContent = 'Sample loaded';
+      document.getElementById('media-status-badge').className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200';
+      document.getElementById('media-file-name').textContent = sample.filename;
+      document.getElementById('media-file-meta').textContent = `${sample.duration} · Demo Preset`;
+      document.getElementById('srt-filename-label').textContent = sample.filename.replace(/\.[^/.]+$/, '') + '.srt';
+
+      const wrapper = document.getElementById('media-player-wrapper');
+      wrapper.innerHTML = `
+        <div class="w-full p-4 flex items-center gap-3 text-slate-200">
+          <div class="w-10 h-10 rounded-lg bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-indigo-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-semibold text-white truncate">${sample.filename}</div>
+            <div class="text-[11px] text-slate-400">Sample media ready for instant Whisper demo transcription.</div>
+          </div>
+        </div>
+      `;
+      document.getElementById('media-preview-container').classList.remove('hidden');
+
+      logConsole(`Loaded demo sample: "${sample.filename}" [lang=${sample.lang}]`, 'success');
+      setStep(2);
+      showToast(`Loaded sample: ${sample.filename}`);
+    }
+
+    // --- STEP 02: Simulated Whisper Transcription ---
+    function startTranscription() {
+      if (state.isTranscribing) return;
+      if (!state.mediaLoaded) {
+        loadSampleMedia('en');
+      }
+
+      state.isTranscribing = true;
+      const model = document.getElementById('model-select').value;
+      const lang = document.getElementById('lang-select').value;
+
+      const btn = document.getElementById('btn-transcribe');
+      const btnText = document.getElementById('btn-transcribe-text');
+      const pill = document.getElementById('transcribe-status-pill');
+      const bar = document.getElementById('progress-bar');
+      const pctLabel = document.getElementById('progress-percent');
+      const stageLabel = document.getElementById('progress-stage-label');
+
+      btn.disabled = true;
+      btnText.textContent = 'Transcribing with Whisper...';
+      pill.textContent = 'Running...';
+      pill.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+      setStep(2);
+
+      const stages = [
+        { pct: 20, label: 'Extracting audio track (ffmpeg)...', log: `$ ffmpeg -i "${state.mediaName}" -ar 16000 -ac 1 audio.wav`, type: 'cmd' },
+        { pct: 45, label: `Loading Whisper "${model}" model...`, log: `whisper.load_model("${model}") -> loaded onto device.`, type: 'info' },
+        { pct: 75, label: 'Running speech-to-text inference...', log: `model.transcribe("audio.wav", language="${lang}")`, type: 'cmd' },
+        { pct: 95, label: 'Aligning word & segment timestamps...', log: 'Generating SRT timecodes (HH:MM:SS,mmm)...', type: 'info' },
+        { pct: 100, label: 'Transcription complete!', log: 'Done! Subtitles generated and synced to editor.', type: 'success' }
+      ];
+
+      let i = 0;
+      const runStage = () => {
+        if (i >= stages.length) {
+          // Load segments
+          const key = lang === 'zh' ? 'zh' : (state.sampleKey || 'en');
+          state.subtitles = JSON.parse(JSON.stringify(SAMPLE_DATA[key].segments));
+          state.isTranscribing = false;
+          btn.disabled = false;
+          btnText.textContent = 'Re-run AI Transcription · 重新转录';
+          pill.textContent = 'Completed';
+          pill.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+          setStep(4);
+          updateSubtitlesUI();
+          showToast('AI Transcription complete! You can now edit & export SRT.');
+          return;
+        }
+        const s = stages[i];
+        bar.style.width = s.pct + '%';
+        pctLabel.textContent = s.pct + '%';
+        stageLabel.textContent = s.label;
+        logConsole(s.log, s.type);
+        i++;
+        setTimeout(runStage, 480);
+      };
+
+      runStage();
+    }
+
+    // --- STEP 03 & 04: Render & Edit Subtitles ---
+    function updateSubtitlesUI() {
+      const tbody = document.getElementById('subtitle-table-body');
+      const emptyState = document.getElementById('empty-subtitles-state');
+      const countBadge = document.getElementById('segment-count-badge');
+      const dlBtn = document.getElementById('btn-download-srt');
+      const copyBtn = document.getElementById('btn-copy-srt');
+
+      countBadge.textContent = `${state.subtitles.length} segment${state.subtitles.length === 1 ? '' : 's'}`;
+
+      if (state.subtitles.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        dlBtn.disabled = true;
+        copyBtn.disabled = true;
+        updateSRTPreview();
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      dlBtn.disabled = false;
+      copyBtn.disabled = false;
+
+      tbody.innerHTML = state.subtitles.map((seg, idx) => {
+        const isActive = idx === state.activeRowIndex;
+        return `
+          <tr class="group transition-colors ${isActive ? 'bg-indigo-50/70' : 'hover:bg-slate-50'}" onclick="seekToRow(${idx})">
+            <td class="py-2.5 px-3 text-center font-mono text-xs font-semibold text-slate-500 align-top pt-3.5">
+              ${idx + 1}
+            </td>
+            <td class="py-2 px-1.5 align-top">
+              <input
+                type="text"
+                value="${escapeHtml(seg.start)}"
+                onclick="event.stopPropagation()"
+                onchange="updateSegment(${idx}, 'start', this.value)"
+                class="w-full font-mono text-xs px-2 py-1.5 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </td>
+            <td class="py-2 px-1.5 align-top">
+              <input
+                type="text"
+                value="${escapeHtml(seg.end)}"
+                onclick="event.stopPropagation()"
+                onchange="updateSegment(${idx}, 'end', this.value)"
+                class="w-full font-mono text-xs px-2 py-1.5 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </td>
+            <td class="py-2 px-2 align-top">
+              <textarea
+                rows="2"
+                onclick="event.stopPropagation()"
+                oninput="updateSegment(${idx}, 'text', this.value)"
+                class="w-full text-xs sm:text-sm px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"
+              >${escapeHtml(seg.text)}</textarea>
+            </td>
+            <td class="py-2.5 px-2 text-center align-top pt-3">
+              <button
+                type="button"
+                onclick="event.stopPropagation(); deleteSegment(${idx})"
+                title="Delete segment"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      updateSRTPreview();
+    }
+
+    function updateSegment(index, field, value) {
+      if (state.subtitles[index]) {
+        state.subtitles[index][field] = value;
+        updateSRTPreview();
+      }
+    }
+
+    function addSubtitleSegment() {
+      const last = state.subtitles[state.subtitles.length - 1];
+      const newStart = last ? last.end : '00:00:00,000';
+      const newEnd = incrementSeconds(newStart, 4);
+      state.subtitles.push({
+        start: newStart,
+        end: newEnd,
+        text: 'New subtitle line...'
+      });
+      if (state.currentStep < 4) setStep(4);
+      updateSubtitlesUI();
+      showToast('Added new subtitle row.');
+    }
+
+    function deleteSegment(index) {
+      state.subtitles.splice(index, 1);
+      if (state.activeRowIndex === index) state.activeRowIndex = -1;
+      updateSubtitlesUI();
+    }
+
+    function seekToRow(index) {
+      state.activeRowIndex = index;
+      const seg = state.subtitles[index];
+      const player = document.getElementById('active-media-player');
+      if (player && seg) {
+        const seconds = srtTimeToSeconds(seg.start);
+        if (!isNaN(seconds)) {
+          player.currentTime = seconds;
+          player.play().catch(() => {});
+        }
+      }
+      updateSubtitlesUI();
+    }
+
+    // --- STEP 05: SRT Formatting & Export ---
+    function generateSRTString() {
+      if (state.subtitles.length === 0) return '# SRT output will appear here after transcription...';
+      return state.subtitles.map((seg, i) => {
+        return `${i + 1}\n${seg.start.trim()} --> ${seg.end.trim()}\n${seg.text.trim()}`;
+      }).join('\n\n') + '\n';
+    }
+
+    function updateSRTPreview() {
+      document.getElementById('srt-preview').textContent = generateSRTString();
+    }
+
+    function downloadSRT() {
+      if (state.subtitles.length === 0) return;
+      const srtContent = generateSRTString();
+      const filename = document.getElementById('srt-filename-label').textContent || 'subtitles_output.srt';
+      const blob = new Blob([srtContent], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setStep(5);
+      showToast(`Downloaded ${filename}`);
+      logConsole(`Exported SRT file: ${filename}`, 'success');
+    }
+
+    function copySRT() {
+      if (state.subtitles.length === 0) return;
+      const srtContent = generateSRTString();
+      navigator.clipboard.writeText(srtContent).then(() => {
+        setStep(5);
+        showToast('SRT content copied to clipboard!');
+      }).catch(() => {
+        showToast('Unable to copy automatically.');
+      });
+    }
+
+    // --- Helpers ---
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function srtTimeToSeconds(timeStr) {
+      const parts = timeStr.replace(',', '.').split(':');
+      if (parts.length !== 3) return 0;
+      return parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2]);
+    }
+
+    function incrementSeconds(timeStr, addSec) {
+      const total = Math.max(0, srtTimeToSeconds(timeStr) + addSec);
+      const hrs = Math.floor(total / 3600);
+      const mins = Math.floor((total % 3600) / 60);
+      const secs = Math.floor(total % 60);
+      const ms = Math.floor((total - Math.floor(total)) * 1000);
+      return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+    }
+  </script>
+</body>
+</html>
